@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOST DORA — Adventure Geography Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sky: #4FC3F7;
+    --sun: #FFD54F;
+    --earth: #8D6E63;
+    --grass: #66BB6A;
+    --coral: #FF7043;
+    --cream: #FFF8E1;
+    --ink: #1A1A2E;
+    --paper: #FFF9F0;
+    --stamp: #D84315;
+    --correct: #43A047;
+    --wrong: #E53935;
+    --dora-skin: #FFCC80;
+    --dora-hair: #3E2723;
+    --dora-shirt: #E91E63;
+    --dora-pants: #1565C0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--sky);
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── STARFIELD / SKY BG ── */
+  .sky-bg {
+    position: fixed; inset: 0; z-index: 0;
+    background: linear-gradient(180deg, #1a237e 0%, #283593 30%, #4FC3F7 70%, #81C784 100%);
+    transition: background 1s;
+  }
+  .cloud {
+    position: absolute;
+    background: rgba(255,255,255,0.85);
+    border-radius: 50px;
+    animation: float linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content: '';
+    position: absolute;
+    background: rgba(255,255,255,0.85);
+    border-radius: 50%;
+  }
+  @keyframes float {
+    from { transform: translateX(-200px); }
+    to   { transform: translateX(110vw); }
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px;
+    transition: opacity .5s, transform .5s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; transform: scale(.97); }
+
+  /* ══ TITLE SCREEN ══ */
+  #title-screen {
+    gap: 16px;
+    text-align: center;
+  }
+
+  .game-logo {
+    position: relative;
+    margin-bottom: 8px;
+  }
+  .logo-lost {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(28px,7vw,52px);
+    color: var(--sun);
+    text-shadow: 3px 3px 0 #BF360C, 5px 5px 0 rgba(0,0,0,.2);
+    letter-spacing: 6px;
+    animation: wobble 3s ease-in-out infinite;
+  }
+  .logo-dora {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(52px,14vw,110px);
+    color: #fff;
+    text-shadow: 4px 4px 0 var(--dora-shirt), 8px 8px 0 rgba(0,0,0,.2);
+    line-height: .9;
+    letter-spacing: -2px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes wobble {
+    0%,100% { transform: rotate(-2deg); }
+    50%      { transform: rotate(2deg); }
+  }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); }
+    50%      { transform: scale(1.04); }
+  }
+
+  /* Dora SVG Character */
+  .dora-hero { width: 160px; height: 200px; filter: drop-shadow(4px 8px 12px rgba(0,0,0,.3)); }
+
+  .subtitle {
+    font-size: clamp(13px,3vw,18px);
+    color: var(--cream);
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: .9;
+  }
+
+  .btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(18px,4vw,26px);
+    padding: 14px 40px;
+    border: none; border-radius: 50px;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+    letter-spacing: 1px;
+  }
+  .btn:hover { transform: translateY(-3px) scale(1.05); }
+  .btn:active { transform: translateY(1px) scale(.98); }
+
+  .btn-start {
+    background: var(--coral);
+    color: #fff;
+    box-shadow: 0 6px 0 #BF360C, 0 10px 20px rgba(0,0,0,.3);
+  }
+
+  /* ══ LEVEL SCREEN ══ */
+  #level-screen {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  .level-header {
+    width: 100%;
+    background: rgba(0,0,0,.4);
+    backdrop-filter: blur(8px);
+    padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 2px solid rgba(255,255,255,.15);
+  }
+  .level-badge {
+    font-family: 'Fredoka One', cursive;
+    color: var(--sun);
+    font-size: 18px;
+  }
+  .progress-dots {
+    display: flex; gap: 6px;
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,.3);
+    transition: background .3s;
+  }
+  .dot.done { background: var(--sun); }
+  .dot.active { background: var(--coral); transform: scale(1.3); }
+
+  .level-body {
+    flex: 1; width: 100%; max-width: 700px; margin: 0 auto;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 16px 0;
+    gap: 10px;
+    overflow-y: auto;
+  }
+
+  /* Scene */
+  .scene-box {
+    width: 100%;
+    background: rgba(0,0,0,.3);
+    backdrop-filter: blur(6px);
+    border-radius: 20px;
+    padding: 14px 18px;
+    border: 1.5px solid rgba(255,255,255,.2);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .scene-emoji { font-size: 52px; flex-shrink: 0; }
+  .scene-text {
+    color: #fff;
+    font-size: clamp(13px,3vw,16px);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .scene-location {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(18px,4vw,24px);
+    color: var(--sun);
+    margin-bottom: 2px;
+  }
+
+  /* Dora dialogue */
+  .dora-panel {
+    width: 100%;
+    display: flex; align-items: flex-end; gap: 12px;
+  }
+  .dora-small { width: 60px; flex-shrink: 0; }
+  .speech-bubble {
+    flex: 1;
+    background: var(--paper);
+    border-radius: 16px 16px 16px 4px;
+    padding: 10px 14px;
+    font-size: clamp(13px,3vw,15px);
+    color: var(--ink);
+    font-weight: 600;
+    position: relative;
+    box-shadow: 0 3px 10px rgba(0,0,0,.2);
+    font-style: italic;
+  }
+  .speech-bubble::before {
+    content: '';
+    position: absolute; bottom: 8px; left: -10px;
+    border: 10px solid transparent;
+    border-right-color: var(--paper);
+    border-left: 0;
+  }
+
+  /* Travel Diary */
+  .diary {
+    width: 100%;
+    background: #FFF9E6;
+    border-radius: 16px;
+    padding: 12px 14px;
+    border-left: 5px solid var(--stamp);
+    box-shadow: 2px 4px 12px rgba(0,0,0,.15);
+    position: relative;
+    overflow: hidden;
+  }
+  .diary::before {
+    content: '📒';
+    position: absolute; top: 8px; right: 10px;
+    font-size: 22px; opacity: .5;
+  }
+  .diary-title {
+    font-family: 'Fredoka One', cursive;
+    color: var(--stamp);
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+  .diary-clues {
+    list-style: none;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .diary-clues li {
+    font-size: clamp(12px,2.5vw,14px);
+    color: #5D4037;
+    font-weight: 600;
+  }
+  .diary-clues li::before { content: '🔍 '; }
+
+  /* Question */
+  .question-card {
+    width: 100%;
+    background: rgba(255,255,255,.12);
+    backdrop-filter: blur(8px);
+    border-radius: 20px;
+    padding: 14px 16px;
+    border: 1.5px solid rgba(255,255,255,.25);
+  }
+  .question-text {
+    font-family: 'Fredoka One', cursive;
+    color: #fff;
+    font-size: clamp(15px,3.5vw,19px);
+    margin-bottom: 12px;
+    text-shadow: 1px 1px 3px rgba(0,0,0,.4);
+    line-height: 1.3;
+  }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option-btn {
+    background: rgba(255,255,255,.18);
+    border: 2px solid rgba(255,255,255,.3);
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #fff;
+    font-family: 'Nunito', sans-serif;
+    font-size: clamp(13px,3vw,16px);
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    transition: all .2s;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .option-btn:hover { background: rgba(255,255,255,.3); transform: translateX(4px); }
+  .option-btn .letter {
+    background: rgba(255,255,255,.25);
+    border-radius: 8px;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Fredoka One', cursive;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .option-btn.correct { background: var(--correct) !important; border-color: #fff !important; animation: correctPop .4s ease; }
+  .option-btn.wrong   { background: var(--wrong)   !important; border-color: #fff !important; animation: shake .4s; }
+  @keyframes correctPop { 0%{transform:scale(1)} 50%{transform:scale(1.06)} 100%{transform:scale(1)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  /* Feedback banner */
+  .feedback {
+    width: 100%;
+    border-radius: 14px;
+    padding: 10px 16px;
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(15px,3.5vw,19px);
+    text-align: center;
+    display: none;
+  }
+  .feedback.show { display: block; animation: slideIn .3s ease; }
+  .feedback.good { background: var(--correct); color: #fff; }
+  .feedback.bad  { background: var(--wrong);   color: #fff; }
+  @keyframes slideIn { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  .btn-next {
+    background: var(--sun);
+    color: var(--ink);
+    box-shadow: 0 5px 0 #F57F17, 0 8px 20px rgba(0,0,0,.25);
+    margin: 4px 0 16px;
+    display: none;
+  }
+  .btn-next.show { display: block; animation: slideIn .3s ease; }
+
+  /* ══ WIN SCREEN ══ */
+  #win-screen {
+    text-align: center; gap: 14px;
+  }
+  .win-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(36px,10vw,72px);
+    color: var(--sun);
+    text-shadow: 4px 4px 0 var(--stamp), 7px 7px 0 rgba(0,0,0,.2);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .win-sub {
+    color: #fff;
+    font-size: clamp(15px,3.5vw,20px);
+    font-weight: 700;
+    opacity: .9;
+  }
+  .passport {
+    background: #1565C0;
+    border-radius: 16px;
+    padding: 16px 24px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    max-width: 340px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    border: 3px solid var(--sun);
+  }
+  .passport h3 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 20px;
+    color: var(--sun);
+    margin-bottom: 8px;
+  }
+  .passport-stamps {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .stamp {
+    background: rgba(255,255,255,.15);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .btn-replay {
+    background: var(--coral);
+    color: #fff;
+    box-shadow: 0 5px 0 #BF360C;
+  }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 10px; height: 14px;
+    border-radius: 2px;
+    animation: confettiFall linear forwards;
+    z-index: 9999;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-40px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sky-bg" id="skyBg"></div>
+
+<!-- CLOUDS -->
+<div id="clouds"></div>
+
+<!-- ══════════════ TITLE SCREEN ══════════════ -->
+<div class="screen" id="title-screen">
+  <div class="game-logo">
+    <div class="logo-lost">✈ LOST</div>
+    <div class="logo-dora">DORA</div>
+  </div>
+
+  <!-- Dora SVG -->
+  <svg class="dora-hero" viewBox="0 0 160 200" xmlns="http://www.w3.org/2000/svg">
+    <!-- Body shadow -->
+    <ellipse cx="80" cy="196" rx="35" ry="7" fill="rgba(0,0,0,.2)"/>
+    <!-- Legs -->
+    <rect x="62" y="148" width="14" height="42" rx="7" fill="#1565C0"/>
+    <rect x="84" y="148" width="14" height="42" rx="7" fill="#1565C0"/>
+    <!-- Sneakers -->
+    <ellipse cx="69" cy="190" rx="11" ry="7" fill="#fff"/>
+    <ellipse cx="91" cy="190" rx="11" ry="7" fill="#fff"/>
+    <ellipse cx="67" cy="189" rx="7" ry="5" fill="#EF5350"/>
+    <ellipse cx="89" cy="189" rx="7" ry="5" fill="#EF5350"/>
+    <!-- Backpack -->
+    <rect x="87" y="88" width="26" height="32" rx="6" fill="#FB8C00"/>
+    <rect x="89" y="90" width="22" height="28" rx="5" fill="#FFA726"/>
+    <circle cx="100" cy="104" r="4" fill="#FB8C00"/>
+    <line x1="100" y1="104" x2="100" y2="116" stroke="#FB8C00" stroke-width="2"/>
+    <!-- Straps -->
+    <path d="M87 92 Q83 100 85 120" stroke="#FB8C00" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <!-- Body / shirt -->
+    <rect x="55" y="90" width="56" height="60" rx="10" fill="#E91E63"/>
+    <!-- Collar -->
+    <path d="M75 90 Q80 98 85 90" fill="#C2185B"/>
+    <!-- Arms -->
+    <rect x="37" y="92" width="20" height="10" rx="5" fill="#FFCC80"/>
+    <rect x="103" y="92" width="20" height="10" rx="5" fill="#FFCC80"/>
+    <!-- Notebook in left hand -->
+    <rect x="26" y="100" width="16" height="20" rx="3" fill="#FFF9C4"/>
+    <rect x="26" y="100" width="4" height="20" rx="2" fill="#F57F17"/>
+    <line x1="32" y1="106" x2="40" y2="106" stroke="#BDBDBD" stroke-width="1.5"/>
+    <line x1="32" y1="110" x2="40" y2="110" stroke="#BDBDBD" stroke-width="1.5"/>
+    <line x1="32" y1="114" x2="38" y2="114" stroke="#BDBDBD" stroke-width="1.5"/>
+    <!-- Neck -->
+    <rect x="73" y="78" width="14" height="14" rx="4" fill="#FFCC80"/>
+    <!-- Head -->
+    <ellipse cx="80" cy="62" rx="32" ry="30" fill="#FFCC80"/>
+    <!-- Hair -->
+    <ellipse cx="80" cy="38" rx="32" ry="18" fill="#3E2723"/>
+    <ellipse cx="50" cy="60" rx="10" ry="18" fill="#3E2723"/>
+    <ellipse cx="110" cy="60" rx="10" ry="18" fill="#3E2723"/>
+    <!-- Ponytails -->
+    <ellipse cx="48" cy="52" rx="8" ry="4" fill="#E91E63" transform="rotate(-20 48 52)"/>
+    <ellipse cx="112" cy="52" rx="8" ry="4" fill="#E91E63" transform="rotate(20 112 52)"/>
+    <!-- Face -->
+    <!-- Eyes -->
+    <ellipse cx="68" cy="62" rx="6" ry="7" fill="#fff"/>
+    <ellipse cx="92" cy="62" rx="6" ry="7" fill="#fff"/>
+    <ellipse cx="69" cy="63" rx="4" ry="5" fill="#3E2723"/>
+    <ellipse cx="93" cy="63" rx="4" ry="5" fill="#3E2723"/>
+    <ellipse cx="70" cy="61" rx="1.5" ry="1.5" fill="#fff"/>
+    <ellipse cx="94" cy="61" rx="1.5" ry="1.5" fill="#fff"/>
+    <!-- Eyebrows -->
+    <path d="M62 54 Q68 50 74 54" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M86 54 Q92 50 98 54" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- Nose -->
+    <ellipse cx="80" cy="70" rx="3" ry="2" fill="#FFAB76"/>
+    <!-- Smile -->
+    <path d="M68 76 Q80 86 92 76" stroke="#BF360C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- Cheeks -->
+    <ellipse cx="62" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+    <ellipse cx="98" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+    <!-- Hat -->
+    <ellipse cx="80" cy="34" rx="36" ry="8" fill="#F57F17"/>
+    <rect x="58" y="14" width="44" height="22" rx="10" fill="#FB8C00"/>
+    <rect x="64" y="18" width="32" height="14" rx="6" fill="#FFA726"/>
+  </svg>
+
+  <div class="subtitle">A Geography Adventure</div>
+  <p style="color:rgba(255,255,255,.8);font-size:clamp(13px,3vw,16px);font-weight:600;max-width:380px;text-align:center;line-height:1.5;">
+    Help Dora figure out where she is!<br>Explore 7 countries, solve clues & answer questions.
+  </p>
+  <button class="btn btn-start" onclick="startGame()">🌍 START ADVENTURE</button>
+</div>
+
+<!-- ══════════════ LEVEL SCREEN ══════════════ -->
+<div class="screen hidden" id="level-screen">
+  <div class="level-header">
+    <div class="level-badge">Level <span id="levelNum">1</span>/7</div>
+    <div class="progress-dots" id="progressDots"></div>
+    <div style="color:var(--sun);font-family:'Fredoka One',cursive;font-size:16px">
+      ⭐ <span id="score">0</span>
+    </div>
+  </div>
+
+  <div class="level-body" id="levelBody">
+    <!-- Scene -->
+    <div class="scene-box">
+      <div class="scene-emoji" id="sceneEmoji">🗼</div>
+      <div class="scene-text">
+        <div class="scene-location" id="sceneLocation">???</div>
+        <div id="sceneDesc">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Dora dialogue -->
+    <div class="dora-panel">
+      <svg class="dora-small" viewBox="0 0 160 200" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="80" cy="62" rx="32" ry="30" fill="#FFCC80"/>
+        <ellipse cx="80" cy="38" rx="32" ry="18" fill="#3E2723"/>
+        <ellipse cx="50" cy="60" rx="10" ry="18" fill="#3E2723"/>
+        <ellipse cx="110" cy="60" rx="10" ry="18" fill="#3E2723"/>
+        <ellipse cx="68" cy="62" rx="6" ry="7" fill="#fff"/>
+        <ellipse cx="92" cy="62" rx="6" ry="7" fill="#fff"/>
+        <ellipse cx="69" cy="63" rx="4" ry="5" fill="#3E2723"/>
+        <ellipse cx="93" cy="63" rx="4" ry="5" fill="#3E2723"/>
+        <path d="M68 76 Q80 84 92 76" stroke="#BF360C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="62" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+        <ellipse cx="98" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+        <rect x="55" y="90" width="50" height="50" rx="10" fill="#E91E63"/>
+        <rect x="73" y="78" width="14" height="14" rx="4" fill="#FFCC80"/>
+        <rect x="62" y="148" width="14" height="30" rx="7" fill="#1565C0"/>
+        <rect x="84" y="148" width="14" height="30" rx="7" fill="#1565C0"/>
+        <ellipse cx="69" cy="178" rx="10" ry="6" fill="#EF5350"/>
+        <ellipse cx="91" cy="178" rx="10" ry="6" fill="#EF5350"/>
+      </svg>
+      <div class="speech-bubble" id="doraSpeech">Hmm, where could I be?</div>
+    </div>
+
+    <!-- Travel Diary -->
+    <div class="diary">
+      <div class="diary-title">📒 Dora's Travel Diary</div>
+      <ul class="diary-clues" id="diaryClues"></ul>
+    </div>
+
+    <!-- Question -->
+    <div class="question-card">
+      <div class="question-text" id="questionText">Where is Dora?</div>
+      <div class="options" id="optionsList"></div>
+    </div>
+
+    <!-- Feedback -->
+    <div class="feedback" id="feedback"></div>
+    <button class="btn btn-next" id="btnNext" onclick="nextLevel()">Next Level →</button>
+  </div>
+</div>
+
+<!-- ══════════════ WIN SCREEN ══════════════ -->
+<div class="screen hidden" id="win-screen">
+  <div class="win-title">🎉 YOU DID IT!</div>
+
+  <svg class="dora-hero" viewBox="0 0 160 200" xmlns="http://www.w3.org/2000/svg" style="animation:wobble 1s ease-in-out infinite">
+    <ellipse cx="80" cy="196" rx="35" ry="7" fill="rgba(0,0,0,.2)"/>
+    <rect x="62" y="148" width="14" height="42" rx="7" fill="#1565C0"/>
+    <rect x="84" y="148" width="14" height="42" rx="7" fill="#1565C0"/>
+    <ellipse cx="69" cy="190" rx="11" ry="7" fill="#fff"/>
+    <ellipse cx="91" cy="190" rx="11" ry="7" fill="#fff"/>
+    <ellipse cx="67" cy="189" rx="7" ry="5" fill="#EF5350"/>
+    <ellipse cx="89" cy="189" rx="7" ry="5" fill="#EF5350"/>
+    <rect x="87" y="88" width="26" height="32" rx="6" fill="#FB8C00"/>
+    <rect x="89" y="90" width="22" height="28" rx="5" fill="#FFA726"/>
+    <circle cx="100" cy="104" r="4" fill="#FB8C00"/>
+    <line x1="100" y1="104" x2="100" y2="116" stroke="#FB8C00" stroke-width="2"/>
+    <path d="M87 92 Q83 100 85 120" stroke="#FB8C00" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="55" y="90" width="56" height="60" rx="10" fill="#E91E63"/>
+    <path d="M75 90 Q80 98 85 90" fill="#C2185B"/>
+    <rect x="37" y="92" width="20" height="10" rx="5" fill="#FFCC80"/>
+    <rect x="103" y="92" width="20" height="10" rx="5" fill="#FFCC80"/>
+    <!-- Both arms raised -->
+    <rect x="30" y="80" width="10" height="22" rx="5" fill="#FFCC80" transform="rotate(-40 30 80)"/>
+    <rect x="120" y="80" width="10" height="22" rx="5" fill="#FFCC80" transform="rotate(40 120 80)"/>
+    <rect x="73" y="78" width="14" height="14" rx="4" fill="#FFCC80"/>
+    <ellipse cx="80" cy="62" rx="32" ry="30" fill="#FFCC80"/>
+    <ellipse cx="80" cy="38" rx="32" ry="18" fill="#3E2723"/>
+    <ellipse cx="50" cy="60" rx="10" ry="18" fill="#3E2723"/>
+    <ellipse cx="110" cy="60" rx="10" ry="18" fill="#3E2723"/>
+    <ellipse cx="48" cy="52" rx="8" ry="4" fill="#E91E63" transform="rotate(-20 48 52)"/>
+    <ellipse cx="112" cy="52" rx="8" ry="4" fill="#E91E63" transform="rotate(20 112 52)"/>
+    <ellipse cx="68" cy="62" rx="6" ry="7" fill="#fff"/>
+    <ellipse cx="92" cy="62" rx="6" ry="7" fill="#fff"/>
+    <ellipse cx="69" cy="63" rx="4" ry="5" fill="#3E2723"/>
+    <ellipse cx="93" cy="63" rx="4" ry="5" fill="#3E2723"/>
+    <ellipse cx="70" cy="61" rx="1.5" ry="1.5" fill="#fff"/>
+    <ellipse cx="94" cy="61" rx="1.5" ry="1.5" fill="#fff"/>
+    <path d="M62 54 Q68 50 74 54" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M86 54 Q92 50 98 54" stroke="#3E2723" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="80" cy="70" rx="3" ry="2" fill="#FFAB76"/>
+    <path d="M64 76 Q80 92 96 76" stroke="#BF360C" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="62" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+    <ellipse cx="98" cy="72" rx="7" ry="5" fill="#FFAB91" opacity=".5"/>
+    <ellipse cx="80" cy="34" rx="36" ry="8" fill="#F57F17"/>
+    <rect x="58" y="14" width="44" height="22" rx="10" fill="#FB8C00"/>
+    <rect x="64" y="18" width="32" height="14" rx="6" fill="#FFA726"/>
+    <!-- Stars around head -->
+    <text x="18" y="30" font-size="18">⭐</text>
+    <text x="126" y="30" font-size="18">⭐</text>
+    <text x="72" y="12" font-size="14">✨</text>
+  </svg>
+
+  <div class="win-sub">Dora found her way home! 🌍</div>
+  <div class="win-sub" style="color:var(--sun);font-family:'Fredoka One',cursive;font-size:22px">
+    Final Score: <span id="finalScore">0</span> ⭐
+  </div>
+
+  <div class="passport">
+    <h3>🛂 Dora's Passport</h3>
+    <p>Countries visited:</p>
+    <div class="passport-stamps" id="passportStamps"></div>
+  </div>
+
+  <button class="btn btn-replay" onclick="restartGame()">🔄 Play Again</button>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// LEVEL DATA
+// ──────────────────────────────────────────────
+const levels = [
+  {
+    country: "France",
+    flag: "🇫🇷",
+    emoji: "🗼",
+    location: "Somewhere in Europe…",
+    scene: "Dora sees a giant iron tower glittering with lights. The smell of fresh baguettes fills the air. People chat in a romantic language.",
+    dialogue: "Ooh là là! Everything here is so elegant! I see cobblestone streets and a huge iron tower!",
+    clues: ["A tall iron lattice tower lit up at night", "People eating baguettes & croissants", "Signs written in French", "A river called 'Seine' flows nearby"],
+    question: "Where is Dora?",
+    options: ["A) Spain — Madrid", "B) France — Paris", "C) Germany — Berlin"],
+    correct: 1,
+    hint: "💡 The Eiffel Tower is one of the most famous landmarks in the world. Sacré bleu!",
+    funFact: "🇫🇷 France is the most visited country in the world, with over 90 million tourists a year!"
+  },
+  {
+    country: "Italy",
+    flag: "🇮🇹",
+    emoji: "🍕",
+    location: "A boot-shaped peninsula…",
+    scene: "Dora is surrounded by ancient ruins and a huge oval arena. A man nearby twirls fresh pasta. The map on the wall looks like a boot!",
+    dialogue: "Mamma mia! The food smells AMAZING. And that giant stone oval building is incredible!",
+    clues: ["A giant ancient stone arena (2,000 years old!)", "The country is shaped like a boot on the map", "Fresh pasta, pizza, and gelato everywhere", "The ruins of an old empire all around"],
+    question: "In which city is the Colosseum located?",
+    options: ["A) Venice", "B) Florence", "C) Rome"],
+    correct: 2,
+    hint: "💡 'All roads lead to Rome!' The Colosseum has been standing since 80 AD.",
+    funFact: "🇮🇹 Italy has more UNESCO World Heritage Sites than any other country in the world!"
+  },
+  {
+    country: "Japan",
+    flag: "🇯🇵",
+    emoji: "🗻",
+    location: "East Asia, island nation…",
+    scene: "Dora spots a snow-capped mountain shaped like a perfect cone. A sushi chef prepares delicate rolls. Colorful lanterns hang everywhere.",
+    dialogue: "Sugoi! The signs have beautiful symbols I can't read. And that mountain is perfectly cone-shaped!",
+    clues: ["A perfect cone-shaped snow-capped volcano", "Signs written in kanji characters (日本)", "Sushi, ramen, and green tea", "Bullet trains zipping past at 300 km/h"],
+    question: "What is the name of Japan's iconic volcano?",
+    options: ["A) Mount Fuji", "B) Mount Everest", "C) Mount Kilimanjaro"],
+    correct: 0,
+    hint: "💡 This volcano is Japan's highest peak and a UNESCO World Heritage Site!",
+    funFact: "🇯🇵 Japan has the world's oldest company — Kongō Gumi, a construction company founded in 578 AD!"
+  },
+  {
+    country: "Brazil",
+    flag: "🇧🇷",
+    emoji: "🌴",
+    location: "South America, largest country…",
+    scene: "Dora wades through the world's largest rainforest. She hears samba music in the distance, and a giant statue on a mountain watches over the city.",
+    dialogue: "Uau! This rainforest is HUGE — and so colorful! Parrots, monkeys, and the biggest river I've ever seen!",
+    clues: ["The Amazon rainforest — 60% of the world's total", "A giant statue of Christ on a mountaintop", "The Amazon River — longest river by water volume", "Carnaval festival with samba dancing"],
+    question: "What is the largest river in the world by water volume?",
+    options: ["A) Nile River", "B) Mississippi River", "C) Amazon River"],
+    correct: 2,
+    hint: "💡 The Amazon carries more water than the next seven largest rivers combined!",
+    funFact: "🇧🇷 Brazil is the only Portuguese-speaking country in South America!"
+  },
+  {
+    country: "Egypt",
+    flag: "🇪🇬",
+    emoji: "🐪",
+    location: "North Africa, ancient civilization…",
+    scene: "Dora stands in golden desert sand. Enormous triangular stone monuments rise before her. A long river cuts through the desert like a ribbon of life.",
+    dialogue: "By the pharaohs! These stone triangles are GIGANTIC! How did ancient people build them with no machines?",
+    clues: ["Three massive stone pyramids in the desert", "The Nile River — longest river in Africa", "Ancient hieroglyphs carved into walls", "The Great Sphinx guards the pyramids"],
+    question: "The Pyramids of Giza are located near which city?",
+    options: ["A) Casablanca", "B) Cairo", "C) Nairobi"],
+    correct: 1,
+    hint: "💡 Cairo is Egypt's capital — and the Great Pyramid is the only remaining Wonder of the Ancient World!",
+    funFact: "🇪🇬 The Great Pyramid was the tallest man-made structure in the world for over 3,800 years!"
+  },
+  {
+    country: "Turkey",
+    flag: "🇹🇷",
+    emoji: "🕌",
+    location: "Where Europe meets Asia…",
+    scene: "Dora crosses a magnificent bridge spanning two continents! A grand domed mosque-cathedral shimmers nearby. The call to prayer echoes across the ancient city.",
+    dialogue: "Merhaba! I'm standing in a city on TWO continents at once! That huge domed building is breathtaking!",
+    clues: ["A city split between Europe & Asia by the Bosphorus Strait", "Hagia Sophia — a famous ancient domed building", "A bridge connecting two continents", "Bazaars filled with spices, carpets, and tea"],
+    question: "Istanbul lies on a strait that separates Europe and Asia. What is it called?",
+    options: ["A) The Strait of Gibraltar", "B) The Bosphorus Strait", "C) The Suez Canal"],
+    correct: 1,
+    hint: "💡 The Bosphorus Strait is only 700 m wide at its narrowest — yet divides two continents!",
+    funFact: "🇹🇷 Istanbul (formerly Constantinople) was the capital of three great empires: Roman, Byzantine, and Ottoman!"
+  },
+  {
+    country: "Kazakhstan",
+    flag: "🇰🇿",
+    emoji: "🐎",
+    location: "Central Asia, the world's largest landlocked country…",
+    scene: "Dora rides across endless golden grasslands stretching to the horizon. Nomadic herders on horses pass by, their traditional yurt tents dotting the steppe.",
+    dialogue: "Salam! The sky is SO wide here — and these grasslands go on forever! I've never seen so many horses!",
+    clues: ["Endless flat grasslands called 'steppe'", "Traditional circular tent homes called 'yurts'", "Nomadic horse culture — horse milk (kumiss) is drunk", "The world's largest landlocked country by area"],
+    question: "Kazakhstan is the world's largest landlocked country. What does 'landlocked' mean?",
+    options: ["A) Surrounded entirely by other countries, with no sea access", "B) Covered mostly by forests", "C) Located above the Arctic Circle"],
+    correct: 0,
+    hint: "💡 Kazakhstan has no coastline — it's bordered entirely by Russia, China, and three other countries!",
+    funFact: "🇰🇿 Kazakhstan is larger than all of Western Europe combined, yet has a population of only ~19 million people!"
+  }
+];
+
+// ──────────────────────────────────────────────
+// GAME STATE
+// ──────────────────────────────────────────────
+let currentLevel = 0;
+let score = 0;
+let attempts = 0;
+let answered = false;
+const visited = [];
+
+// ──────────────────────────────────────────────
+// CLOUDS
+// ──────────────────────────────────────────────
+function makeClouds() {
+  const container = document.getElementById('clouds');
+  for (let i = 0; i < 5; i++) {
+    const c = document.createElement('div');
+    c.className = 'cloud';
+    const w = 80 + Math.random() * 120;
+    const h = w * .4;
+    c.style.cssText = `
+      width:${w}px;height:${h}px;
+      top:${5 + Math.random()*25}%;
+      animation-duration:${20+Math.random()*30}s;
+      animation-delay:${-Math.random()*30}s;
+      opacity:${.5+Math.random()*.5};
+    `;
+    c.style.setProperty('--w', w+'px');
+    c.style.setProperty('--h', h+'px');
+    c.before = null;
+    container.appendChild(c);
+  }
+}
+
+// ──────────────────────────────────────────────
+// SCREENS
+// ──────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+// ──────────────────────────────────────────────
+// START
+// ──────────────────────────────────────────────
+function startGame() {
+  currentLevel = 0;
+  score = 0;
+  attempts = 0;
+  visited.length = 0;
+  showScreen('level-screen');
+  loadLevel();
+}
+
+// ──────────────────────────────────────────────
+// LOAD LEVEL
+// ──────────────────────────────────────────────
+function loadLevel() {
+  const lv = levels[currentLevel];
+  answered = false;
+  attempts = 0;
+
+  // Header
+  document.getElementById('levelNum').textContent = currentLevel + 1;
+  document.getElementById('score').textContent = score;
+
+  // Progress dots
+  const dotsEl = document.getElementById('progressDots');
+  dotsEl.innerHTML = '';
+  levels.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < currentLevel ? ' done' : i === currentLevel ? ' active' : '');
+    dotsEl.appendChild(d);
+  });
+
+  // Scene
+  document.getElementById('sceneEmoji').textContent = lv.emoji;
+  document.getElementById('sceneLocation').textContent = lv.location;
+  document.getElementById('sceneDesc').textContent = lv.scene;
+
+  // Dora speech
+  document.getElementById('doraSpeech').textContent = lv.dialogue;
+
+  // Diary
+  const diaryEl = document.getElementById('diaryClues');
+  diaryEl.innerHTML = '';
+  lv.clues.forEach(c => {
+    const li = document.createElement('li');
+    li.textContent = c;
+    diaryEl.appendChild(li);
+  });
+
+  // Question
+  document.getElementById('questionText').textContent = lv.question;
+  const optEl = document.getElementById('optionsList');
+  optEl.innerHTML = '';
+  lv.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="letter">${['A','B','C'][i]}</span><span>${opt.slice(3)}</span>`;
+    btn.onclick = () => checkAnswer(i, btn);
+    optEl.appendChild(btn);
+  });
+
+  // Reset feedback
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback';
+  fb.textContent = '';
+  document.getElementById('btnNext').className = 'btn btn-next';
+
+  // Scroll to top
+  document.getElementById('levelBody').scrollTop = 0;
+}
+
+// ──────────────────────────────────────────────
+// CHECK ANSWER
+// ──────────────────────────────────────────────
+function checkAnswer(idx, btn) {
+  if (answered) return;
+  const lv = levels[currentLevel];
+  attempts++;
+  const fb = document.getElementById('feedback');
+  const btns = document.querySelectorAll('.option-btn');
+
+  if (idx === lv.correct) {
+    answered = true;
+    btn.classList.add('correct');
+    const pts = attempts === 1 ? 3 : attempts === 2 ? 2 : 1;
+    score += pts;
+    document.getElementById('score').textContent = score;
+    visited.push(lv.country + ' ' + lv.flag);
+
+    fb.textContent = `✅ Correct! ${pts === 3 ? '⭐⭐⭐ Perfect!' : pts === 2 ? '⭐⭐ Well done!' : '⭐ Got it!'} ${lv.funFact}`;
+    fb.className = 'feedback good show';
+    document.getElementById('doraSpeech').textContent = `Yes! I'm in ${lv.country}! ${lv.funFact.split('!')[0]}!`;
+
+    // Disable other buttons
+    btns.forEach((b, i) => { if (i !== idx) b.style.opacity = '.4'; b.style.pointerEvents = 'none'; });
+
+    document.getElementById('btnNext').className = 'btn btn-next btn-start show';
+  } else {
+    btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 500);
+    if (attempts >= 2) {
+      // Show hint
+      fb.textContent = lv.hint;
+      fb.className = 'feedback bad show';
+      document.getElementById('doraSpeech').textContent = "Hmm, let me think harder about these clues...";
+    } else {
+      fb.textContent = `❌ Not quite! Look at the clues again. You have 1 more try!`;
+      fb.className = 'feedback bad show';
+    }
+    if (attempts >= 3) {
+      // Force reveal
+      answered = true;
+      btns[lv.correct].classList.add('correct');
+      btns.forEach(b => b.style.pointerEvents = 'none');
+      score += 1;
+      visited.push(lv.country + ' ' + lv.flag);
+      document.getElementById('score').textContent = score;
+      fb.textContent = `The answer was ${lv.options[lv.correct]}! ${lv.hint}`;
+      document.getElementById('btnNext').className = 'btn btn-next btn-start show';
+    }
+  }
+}
+
+// ──────────────────────────────────────────────
+// NEXT LEVEL
+// ──────────────────────────────────────────────
+function nextLevel() {
+  currentLevel++;
+  if (currentLevel >= levels.length) {
+    showWin();
+  } else {
+    loadLevel();
+  }
+}
+
+// ──────────────────────────────────────────────
+// WIN
+// ──────────────────────────────────────────────
+function showWin() {
+  showScreen('win-screen');
+  document.getElementById('finalScore').textContent = score;
+  const stamps = document.getElementById('passportStamps');
+  stamps.innerHTML = visited.map(v => `<div class="stamp">${v}</div>`).join('');
+  spawnConfetti();
+}
+
+function spawnConfetti() {
+  const colors = ['#FFD54F','#E91E63','#4FC3F7','#66BB6A','#FF7043','#fff'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.cssText = `
+        left:${Math.random()*100}vw;
+        top:-20px;
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        width:${6+Math.random()*10}px;
+        height:${10+Math.random()*12}px;
+        animation-duration:${2+Math.random()*2}s;
+        animation-delay:${Math.random()*.5}s;
+        transform:rotate(${Math.random()*360}deg);
+      `;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }, i * 40);
+  }
+}
+
+// ──────────────────────────────────────────────
+// RESTART
+// ──────────────────────────────────────────────
+function restartGame() {
+  showScreen('title-screen');
+}
+
+// ──────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────
+makeClouds();
+</script>
+</body>
+</html>
